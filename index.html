@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DNA to Binary Converter | Bioinformatics Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #4a6fa8 0%, #764ba2 60%, #c9388d 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .orbitron {
+            font-family: 'Orbitron', monospace;
+        }
+        
+        .glass-morphism {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .dna-base {
+            display: inline-block;
+            padding: 4px 8px;
+            margin: 2px;
+            border-radius: 4px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .base-A { background: linear-gradient(135deg, #4a6fa8, #3d5a80); color: white; }
+        .base-T { background: linear-gradient(135deg, #f093fb, #f5576c); color: white; }
+        .base-G { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; }
+        .base-C { background: linear-gradient(135deg, #10b981, #059669); color: white; }
+        
+        .binary-digit {
+            display: inline-block;
+            padding: 4px 6px;
+            margin: 1px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            font-family: 'Orbitron', monospace;
+            transition: all 0.3s ease;
+            line-height: 1.4;
+        }
+        
+        .binary-digit:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+        
+        #dnaCanvas {
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+        
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #4a6fa8, #764ba2, #c9388d);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .float-animation {
+            animation: float 6s ease-in-out infinite;
+        }
+        
+        .history-item {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .history-item:hover {
+            transform: translateX(10px);
+            background: rgba(255, 255, 255, 0.15);
+        }
+        
+        .tooltip {
+            position: relative;
+        }
+        
+        .tooltip:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            white-space: nowrap;
+            font-size: 12px;
+            z-index: 1000;
+            margin-bottom: 5px;
+        }
+        
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 3px solid white;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 10px;
+            color: white;
+            font-weight: 600;
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s ease;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+        
+        .notification.success {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+        
+        .notification.error {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+        }
+        
+        .notification.info {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+        }
+        
+        .mode-tab {
+            position: relative;
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .mode-tab:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .mode-tab.active {
+            background: linear-gradient(135deg, #4a6fa8, #764ba2);
+            border-color: transparent;
+        }
+        
+        .mode-tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #4a6fa8, #764ba2);
+        }
+        
+        .input-area {
+            transition: all 0.3s ease;
+        }
+        
+        .input-area.dna-mode {
+            border-left: 4px solid #4a6fa8;
+        }
+        
+        .input-area.binary-mode {
+            border-left: 4px solid #3b82f6;
+        }
+        
+        /* Fixed dropdown styling */
+        select {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.5rem center;
+            background-repeat: no-repeat;
+            background-size: 1.5em 1.5em;
+            padding-right: 2.5rem;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+        }
+        
+        select option {
+            background-color: #3d5a80;
+            color: white;
+            padding: 8px;
+        }
+        
+        /* Improved button styling */
+        button {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        
+        button:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+        
+        /* Improved textarea styling */
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+        
+        /* Improved modal styling */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+        }
+        
+        /* Developer card animation */
+        .developer-card {
+            animation: slideIn 0.5s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .social-link {
+            transition: all 0.3s ease;
+        }
+        
+        .social-link:hover {
+            transform: translateY(-3px);
+        }
+        
+        /* Quote styling */
+        .quote {
+            position: relative;
+            padding-left: 20px;
+            font-style: italic;
+        }
+        
+        .quote::before {
+            content: '"';
+            position: absolute;
+            left: 0;
+            top: 0;
+            font-size: 24px;
+            color: rgba(255, 255, 255, 0.3);
+        }
+        
+        /* Animated background elements */
+        .bg-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(40px);
+            opacity: 0.7;
+        }
+        
+        .bg-blob-1 {
+            top: -50px;
+            right: -50px;
+            width: 300px;
+            height: 300px;
+            background: rgba(240, 147, 251, 0.3);
+            animation: float 20s infinite ease-in-out;
+        }
+        
+        .bg-blob-2 {
+            bottom: -50px;
+            left: -50px;
+            width: 250px;
+            height: 250px;
+            background: rgba(118, 75, 162, 0.3);
+            animation: float 15s infinite ease-in-out reverse;
+        }
+        
+        .bg-blob-3 {
+            top: 50%;
+            left: 30%;
+            width: 200px;
+            height: 200px;
+            background: rgba(201, 56, 141, 0.3);
+            animation: float 25s infinite ease-in-out;
+        }
+        
+        /* Dark theme */
+        body.dark-theme {
+            background: linear-gradient(135deg, #1a1a2e 0%, #2d1b3e 50%, #c9388d 100%);
+        }
+        
+        body.dark-theme .bg-blob-1 {
+            background: rgba(201, 56, 141, 0.4);
+        }
+        
+        body.dark-theme .bg-blob-2 {
+            background: rgba(118, 75, 162, 0.4);
+        }
+        
+        body.dark-theme .bg-blob-3 {
+            background: rgba(240, 147, 251, 0.4);
+        }
+        
+        /* Scroll indicator styles */
+        .scroll-indicator {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: rgba(255, 255, 255, 0.7);
+            animation: bounce 2s infinite;
+            z-index: 10;
+            transition: opacity 0.3s ease;
+        }
+        
+        .scroll-indicator i {
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+        
+        .scroll-indicator span {
+            font-size: 0.75rem;
+        }
+        
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {
+                transform: translateX(-50%) translateY(0);
+            }
+            40% {
+                transform: translateX(-50%) translateY(-10px);
+            }
+            60% {
+                transform: translateX(-50%) translateY(-5px);
+            }
+        }
+        
+        /* Custom scrollbar styles */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+        
+        /* Contact section styling */
+        .contact-section {
+            background: linear-gradient(135deg, rgba(74, 111, 168, 0.2), rgba(118, 75, 162, 0.2));
+            border-left: 3px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        .contact-email {
+            display: inline-flex;
+            align-items: center;
+            color: #a5d8ff;
+            transition: all 0.3s ease;
+        }
+        
+        .contact-email:hover {
+            color: #ffffff;
+            transform: translateX(5px);
+        }
+        
+        .funny-quote {
+            font-style: italic;
+            color: rgba(255, 255, 255, 0.8);
+            position: relative;
+            padding-left: 15px;
+            margin-top: 8px;
+        }
+        
+        .funny-quote::before {
+            content: '"';
+            position: absolute;
+            left: 0;
+            top: 0;
+            color: rgba(255, 255, 255, 0.3);
+        }
+        
+        /* Tutorial/Onboarding styles */
+        .tutorial-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 9999;
+            display: none;
+        }
+        
+        .tutorial-overlay.active {
+            display: block;
+        }
+        
+        .tutorial-highlight {
+            position: relative;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.7);
+            border-radius: 8px;
+            z-index: 10000;
+        }
+        
+        .tutorial-tooltip {
+            position: absolute;
+            background: rgba(30, 30, 50, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            color: white;
+            max-width: 300px;
+            z-index: 10001;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .tutorial-tooltip h3 {
+            margin-bottom: 10px;
+            font-size: 18px;
+            color: #a5d8ff;
+        }
+        
+        .tutorial-tooltip p {
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+        
+        .tutorial-tooltip .button-group {
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .tutorial-tooltip button {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .tutorial-tooltip .btn-skip {
+            background: transparent;
+            color: rgba(255, 255, 255, 0.7);
+        }
+        
+        .tutorial-tooltip .btn-skip:hover {
+            color: white;
+        }
+        
+        .tutorial-tooltip .btn-next {
+            background: linear-gradient(135deg, #4a6fa8, #764ba2);
+            color: white;
+        }
+        
+        .tutorial-tooltip .btn-next:hover {
+            background: linear-gradient(135deg, #5a7fb8, #8672a2);
+        }
+        
+        .welcome-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 9998;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .welcome-modal.hidden {
+            display: none;
+        }
+        
+        .welcome-content {
+            background: rgba(30, 30, 50, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 500px;
+            text-align: center;
+            color: white;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .welcome-content h2 {
+            font-size: 28px;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #4a6fa8, #764ba2, #c9388d);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .welcome-content p {
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+        
+        .welcome-content button {
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: none;
+            background: linear-gradient(135deg, #4a6fa8, #764ba2);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .welcome-content button:hover {
+            background: linear-gradient(135deg, #5a7fb8, #8672a2);
+            transform: translateY(-2px);
+        }
+        
+        .welcome-content .checkbox-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        
+        .welcome-content .checkbox-container input {
+            margin-right: 8px;
+        }
+        
+        .welcome-content .checkbox-container label {
+            font-size: 14px;
+        }
+        
+        /* Transcription and Protein Sections */
+        .transcription-result, .protein-result {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 10px;
+            font-family: 'Courier New', monospace;
+            color: white;
+            word-break: break-all;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .amino-acid {
+            display: inline-block;
+            padding: 4px 8px;
+            margin: 2px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .amino-acid:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+        
+        .amino-acid.start {
+            background: rgba(16, 185, 129, 0.3);
+        }
+        
+        .amino-acid.stop {
+            background: rgba(239, 68, 68, 0.3);
+        }
+        
+        .codon {
+            display: inline-block;
+            padding: 4px 8px;
+            margin: 2px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .codon:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.1);
+        }
+        
+        .start-codon {
+            background: rgba(16, 185, 129, 0.3);
+        }
+        
+        .stop-codon {
+            background: rgba(239, 68, 68, 0.3);
+        }
+        
+        /* Info section tabs */
+        .info-tabs {
+            display: flex;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            margin-bottom: 20px;
+        }
+        
+        .info-tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            color: rgba(255, 255, 255, 0.7);
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .info-tab:hover {
+            color: white;
+        }
+        
+        .info-tab.active {
+            color: white;
+            border-bottom: 2px solid #4a6fa8;
+        }
+        
+        .info-content {
+            display: none;
+        }
+        
+        .info-content.active {
+            display: block;
+        }
+        
+        /* Output container fix for overflow */
+        #outputContainer {
+            word-wrap: break-word;
+            word-break: break-all;
+            overflow-wrap: break-word;
+            white-space: pre-wrap;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        
+        /* Mobile responsiveness improvements */
+        @media (max-width: 768px) {
+            .container {
+                padding-left: 10px;
+                padding-right: 10px;
+            }
+            
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .mode-tab {
+                padding: 8px 12px;
+                font-size: 14px;
+            }
+            
+            .text-2xl {
+                font-size: 1.25rem;
+            }
+            
+            .text-xl {
+                font-size: 1.1rem;
+            }
+            
+            .p-6 {
+                padding: 1rem;
+            }
+            
+            .mt-4 {
+                margin-top: 0.75rem;
+            }
+            
+            .space-x-2 > * + * {
+                margin-left: 0.5rem;
+            }
+            
+            .space-x-4 > * + * {
+                margin-left: 0.75rem;
+            }
+            
+            .flex {
+                flex-wrap: wrap;
+            }
+            
+            .flex-col {
+                flex-direction: column;
+            }
+            
+            .items-center {
+                align-items: center;
+            }
+            
+            .justify-between {
+                justify-content: space-between;
+            }
+            
+            .justify-center {
+                justify-content: center;
+            }
+            
+            .text-center {
+                text-align: center;
+            }
+            
+            .w-full {
+                width: 100%;
+            }
+            
+            .h-32 {
+                height: 8rem;
+            }
+            
+            .min-h-[100px] {
+                min-height: 100px;
+            }
+            
+            .max-h-48 {
+                max-height: 12rem;
+            }
+            
+            .rounded-2xl {
+                border-radius: 1rem;
+            }
+            
+            .rounded-lg {
+                border-radius: 0.5rem;
+            }
+            
+            .rounded-xl {
+                border-radius: 0.75rem;
+            }
+            
+            .glass-morphism {
+                margin-bottom: 1rem;
+            }
+            
+            #dnaCanvas {
+                height: 200px;
+            }
+            
+            .history-item {
+                padding: 0.5rem;
+            }
+            
+            .notification {
+                right: 10px;
+                left: 10px;
+                transform: translateY(-100px);
+            }
+            
+            .notification.show {
+                transform: translateY(0);
+            }
+            
+            .modal-backdrop {
+                padding: 10px;
+            }
+            
+            .welcome-content {
+                padding: 20px;
+                max-width: 90%;
+            }
+            
+            .developer-card {
+                padding: 15px;
+            }
+            
+            .tab-btn {
+                padding: 6px 12px;
+                font-size: 14px;
+            }
+            
+            .binary-digit {
+                padding: 2px 4px;
+                font-size: 12px;
+            }
+            
+            .dna-base {
+                padding: 2px 6px;
+                font-size: 14px;
+            }
+            
+            .orbitron {
+                font-size: 14px;
+            }
+            
+            .info-tab {
+                padding: 8px 12px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated Background Elements -->
+    <div class="bg-blob bg-blob-1"></div>
+    <div class="bg-blob bg-blob-2"></div>
+    <div class="bg-blob bg-blob-3"></div>
+
+    <!-- Notification Container -->
+    <div id="notification" class="notification"></div>
+
+    <!-- Tutorial Overlay -->
+    <div id="tutorialOverlay" class="tutorial-overlay"></div>
+
+    <!-- Welcome Modal -->
+    <div id="welcomeModal" class="welcome-modal">
+        <div class="welcome-content">
+            <h2>Welcome to DNA Binary Converter</h2>
+            <p>This interactive bioinformatics tool helps you convert DNA sequences to binary code and vice versa. Let's take a quick tour to get you started!</p>
+            <div class="checkbox-container">
+                <input type="checkbox" id="dontShowAgain">
+                <label for="dontShowAgain">Don't show this again</label>
+            </div>
+            <button onclick="startTutorial()">Start Tour</button>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="glass-morphism p-4 mb-8">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <i class="fas fa-dna text-3xl text-white float-animation"></i>
+                <h1 class="text-2xl font-bold text-white">DNA Binary Converter</h1>
+            </div>
+            <div class="flex space-x-4">
+                <button id="infoButton" onclick="showInfo()" class="text-white hover:text-blue-200 transition tooltip" data-tooltip="Learn about DNA conversion">
+                    <i class="fas fa-info-circle text-xl"></i>
+                </button>
+                <button id="developerButton" onclick="showDeveloper()" class="text-white hover:text-blue-200 transition tooltip" data-tooltip="About Developers">
+                    <i class="fas fa-user-circle text-xl"></i>
+                </button>
+                <button onclick="toggleTheme()" class="text-white hover:text-blue-200 transition tooltip" data-tooltip="Toggle theme">
+                    <i class="fas fa-moon text-xl"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container mx-auto px-4 pb-8">
+        <!-- Conversion Mode Selector -->
+        <div class="glass-morphism rounded-2xl p-2 mb-8 max-w-2xl mx-auto">
+            <div class="flex">
+                <div id="dnaToBinaryTab" class="mode-tab active rounded-l-xl flex-1 text-center text-white font-semibold" onclick="switchMode('dnaToBinary')">
+                    <i class="fas fa-arrow-down mr-2"></i>DNA to Binary
+                </div>
+                <div id="binaryToDnaTab" class="mode-tab rounded-r-xl flex-1 text-center text-white font-semibold" onclick="switchMode('binaryToDna')">
+                    <i class="fas fa-arrow-up mr-2"></i>Binary to DNA
+                </div>
+            </div>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-8">
+            <!-- Left Panel - Input and 3D Visualization -->
+            <div class="space-y-6">
+                <!-- 3D DNA Model -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+                        <i class="fas fa-cube mr-2"></i> 3D DNA Helix
+                    </h2>
+                    <div id="dnaCanvas" class="rounded-xl"></div>
+                    <div class="mt-4 flex justify-center space-x-4">
+                        <button onclick="toggleRotation()" class="px-4 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-600 transition">
+                            <i class="fas fa-sync-alt mr-2"></i>Toggle Rotation
+                        </button>
+                        <button onclick="zoomDNA()" class="px-4 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-600 transition">
+                            <i class="fas fa-search-plus mr-2"></i>Zoom
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Input Section -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 id="inputTitle" class="text-xl font-bold text-white mb-4 flex items-center">
+                        <i class="fas fa-keyboard mr-2"></i> DNA Sequence Input
+                    </h2>
+                    <div id="inputArea" class="input-area dna-mode">
+                        <textarea 
+                            id="mainInput" 
+                            placeholder="Enter DNA sequence (A, T, G, C)..."
+                            class="w-full h-32 p-4 rounded-lg bg-white/10 text-white placeholder-white/50 border border-white/20 focus:border-blue-400 focus:outline-none transition"
+                            oninput="validateInput(); updateDNAVisualization()"
+                        ></textarea>
+                    </div>
+                    <div class="mt-4 flex justify-between items-center">
+                        <div id="validationMessage" class="text-sm text-white/70"></div>
+                        <div class="space-x-2">
+                            <button id="sampleBtn" onclick="loadSample()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                                <i class="fas fa-flask mr-2"></i>Sample
+                            </button>
+                            <button onclick="clearInput()" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-600 transition">
+                                <i class="fas fa-trash mr-2"></i>Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Base Pair Legend -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+                        <i class="fas fa-book mr-2"></i> <span id="legendTitle">Base Pair Mapping</span>
+                    </h2>
+                    <div id="legendContent" class="grid grid-cols-2 gap-4">
+                        <div class="flex items-center space-x-3">
+                            <span class="dna-base base-A">A</span>
+                            <span class="text-white">→</span>
+                            <span class="orbitron text-white">00</span>
+                            <span class="text-white/70 text-sm">(Adenine)</span>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <span class="dna-base base-T">T</span>
+                            <span class="text-white">→</span>
+                            <span class="orbitron text-white">01</span>
+                            <span class="text-white/70 text-sm">(Thymine)</span>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <span class="dna-base base-G">G</span>
+                            <span class="text-white">→</span>
+                            <span class="orbitron text-white">10</span>
+                            <span class="text-white/70 text-sm">(Guanine)</span>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <span class="dna-base base-C">C</span>
+                            <span class="text-white">→</span>
+                            <span class="orbitron text-white">11</span>
+                            <span class="text-white/70 text-sm">(Cytosine)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Protein Synthesis Section -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+                        <i class="fas fa-cogs mr-2"></i> Protein Synthesis
+                    </h2>
+                    <p class="text-white/70 text-sm mb-4">Finding the proteins that are going to be synthesized from these...</p>
+                    <div class="mt-4 flex justify-center">
+                        <button onclick="performTranslation()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                            <i class="fas fa-vial mr-2"></i>Synthesize Protein
+                        </button>
+                    </div>
+                    <div id="proteinResult" class="protein-result">
+                        Protein sequence will appear here...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Output and Features -->
+            <div class="space-y-6">
+                <!-- Conversion Controls -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+                        <i class="fas fa-cogs mr-2"></i> Conversion Controls
+                    </h2>
+                    <button id="convertBtn" onclick="performConversion()" class="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-500 hover:to-blue-600 transition transform hover:scale-105">
+                        <i class="fas fa-arrow-down mr-2"></i>Convert DNA to Binary
+                    </button>
+                    <div class="mt-4">
+                        <label class="text-white text-sm font-medium">Output Format:</label>
+                        <div class="relative mt-2">
+                            <select id="outputFormat" class="w-full p-2 rounded-lg bg-blue-800 text-white border border-blue-700 focus:border-blue-600 focus:outline-none appearance-none cursor-pointer">
+                                <option value="continuous">Continuous</option>
+                                <option value="grouped">Grouped (8-bit)</option>
+                                <option value="spaced">Spaced</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Output -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 id="outputTitle" class="text-xl font-bold text-white mb-4 flex items-center">
+                        <i class="fas fa-code mr-2"></i> Binary Output
+                    </h2>
+                    <div id="outputContainer" class="min-h-[100px] p-4 rounded-lg bg-black/30 border border-white/20">
+                        <p class="text-white/50 text-center">Binary output will appear here...</p>
+                    </div>
+                    <div class="mt-4 flex justify-between items-center">
+                        <span id="outputStats" class="text-white/70 text-sm"></span>
+                        <button onclick="copyToClipboard()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-500 transition">
+                            <i class="fas fa-copy mr-2"></i>Copy
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Statistics -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+                        <i class="fas fa-chart-bar mr-2"></i> Sequence Statistics
+                    </h2>
+                    <div id="statsContainer" class="space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-white/70">Total Bases:</span>
+                            <span id="totalBases" class="orbitron text-white">0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-white/70">Binary Length:</span>
+                            <span id="binaryLength" class="orbitron text-white">0 bits</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-white/70">GC Content:</span>
+                            <span id="gcContent" class="orbitron text-white">0%</span>
+                        </div>
+                        <div class="mt-4">
+                            <div class="text-white/70 text-sm mb-2">Base Distribution:</div>
+                            <div class="grid grid-cols-4 gap-2">
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-blue-300" id="countA">0</div>
+                                    <div class="text-xs text-white/50">A</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-pink-300" id="countT">0</div>
+                                    <div class="text-xs text-white/50">T</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-blue-400" id="countG">0</div>
+                                    <div class="text-xs text-white/50">G</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-2xl font-bold text-green-400" id="countC">0</div>
+                                    <div class="text-xs text-white/50">C</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DNA Transcription Section -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center">
+                        <i class="fas fa-exchange-alt mr-2"></i> DNA Transcription
+                    </h2>
+                    <p class="text-white/70 text-sm mb-4">Finding the complementary strand of messenger RNA (mRNA)...</p>
+                    <div class="mt-4 flex justify-center">
+                        <button onclick="performTranscription()" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition">
+                            <i class="fas fa-dna mr-2"></i>Transcribe DNA
+                        </button>
+                    </div>
+                    <div id="transcriptionResult" class="transcription-result">
+                        mRNA sequence will appear here...
+                    </div>
+                </div>
+
+                <!-- History -->
+                <div class="glass-morphism rounded-2xl p-6">
+                    <h2 class="text-xl font-bold text-white mb-4 flex items-center justify-between">
+                        <span><i class="fas fa-history mr-2"></i> Conversion History</span>
+                        <button onclick="clearHistory()" class="text-sm text-white/70 hover:text-white">
+                            <i class="fas fa-trash-alt"></i> Clear
+                        </button>
+                    </h2>
+                    <div id="historyContainer" class="space-y-2 max-h-48 overflow-y-auto">
+                        <p class="text-white/50 text-center">No conversions yet...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Modal -->
+    <div id="infoModal" class="fixed inset-0 modal-backdrop hidden z-50 flex items-center justify-center p-4">
+        <div class="glass-morphism rounded-2xl p-8 max-w-2xl w-full max-h-[80vh] overflow-y-auto custom-scrollbar relative">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-white">About DNA Binary Converter</h2>
+                <button onclick="closeInfo()" class="text-white/70 hover:text-white">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <!-- Info Tabs -->
+            <div class="info-tabs">
+                <div class="info-tab active" onclick="switchInfoTab('basics')">Basics</div>
+                <div class="info-tab" onclick="switchInfoTab('transcription')">DNA Transcription</div>
+                <div class="info-tab" onclick="switchInfoTab('protein')">Protein Synthesis</div>
+                <div class="info-tab" onclick="switchInfoTab('tools')">How to Use Tools</div>
+            </div>
+            
+            <!-- Basics Content -->
+            <div id="basicsContent" class="info-content active">
+                <div class="text-white/80 space-y-4">
+                    <p>
+                        DNA (Deoxyribonucleic acid) is the molecule that carries genetic information in living organisms. 
+                        It consists of four nucleotide bases: Adenine (A), Thymine (T), Guanine (G), and Cytosine (C).
+                    </p>
+                    <p>
+                        This tool converts DNA sequences into binary code using a 2-bit encoding system:
+                    </p>
+                    <ul class="list-disc list-inside space-y-2 ml-4">
+                        <li>Adenine (A) → 00</li>
+                        <li>Thymine (T) → 01</li>
+                        <li>Guanine (G) → 10</li>
+                        <li>Cytosine (C) → 11</li>
+                    </ul>
+                    <p>
+                        This conversion is useful in bioinformatics for data compression, storage, and computational analysis 
+                        of genetic sequences. The binary representation allows for efficient processing and transmission of 
+                        genetic data.
+                    </p>
+                    <div class="mt-6 p-4 bg-white/10 rounded-lg">
+                        <h3 class="font-bold mb-2">How to Use:</h3>
+                        <ul class="list-disc list-inside space-y-1">
+                            <li>Select conversion mode using the tabs at the top</li>
+                            <li>Enter your DNA sequence or binary code</li>
+                            <li>Click the convert button to see results</li>
+                            <li>Copy output or view conversion history</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- DNA Transcription Content -->
+            <div id="transcriptionContent" class="info-content">
+                <div class="text-white/80 space-y-4">
+                    <h3 class="text-xl font-semibold mb-3">What is DNA Transcription?</h3>
+                    <p>
+                        DNA transcription is the process by which the genetic information encoded in DNA is copied into 
+                        messenger RNA (mRNA). This is the first step in gene expression, where the DNA code is 
+                        converted into a format that can be used to synthesize proteins.
+                    </p>
+                    
+                    <h3 class="text-xl font-semibold mb-3 mt-6">How Transcription Works</h3>
+                    <p>
+                        During transcription, the enzyme RNA polymerase binds to a specific region of DNA called the promoter. 
+                        It then moves along the DNA strand, synthesizing a complementary mRNA strand according to base-pairing rules:
+                    </p>
+                    <div class="mt-4 p-4 bg-white/10 rounded-lg">
+                        <ul class="list-disc list-inside space-y-2 ml-4">
+                            <li><strong>DNA Adenine (A)</strong> → <strong>mRNA Uracil (U)</strong></li>
+                            <li><strong>DNA Thymine (T)</strong> → <strong>mRNA Adenine (A)</strong></li>
+                            <li><strong>DNA Cytosine (C)</strong> → <strong>mRNA Guanine (G)</strong></li>
+                            <li><strong>DNA Guanine (G)</strong> → <strong>mRNA Cytosine (C)</strong></li>
+                        </ul>
+                    </div>
+                    
+                    <h3 class="text-xl font-semibold mb-3 mt-6">Why Transcription Matters</h3>
+                    <p>
+                        Transcription is essential for life because it creates the mRNA template that carries the genetic 
+                        code from the nucleus (in eukaryotes) to the ribosomes, where proteins are synthesized. Without 
+                        transcription, the genetic information stored in DNA would remain inaccessible to the cellular 
+                        machinery that builds proteins.
+                    </p>
+                </div>
+            </div>
+            
+            <!-- Protein Synthesis Content -->
+            <div id="proteinContent" class="info-content">
+                <div class="text-white/80 space-y-4">
+                    <h3 class="text-xl font-semibold mb-3">What is Protein Synthesis?</h3>
+                    <p>
+                        Protein synthesis, also known as translation, is the biological process by which cells generate 
+                        new proteins. It occurs in two main stages: transcription (DNA to mRNA) and translation (mRNA to protein).
+                    </p>
+                    
+                    <h3 class="text-xl font-semibold mb-3 mt-6">How Translation Happens</h3>
+                    <p>
+                        Translation takes place on ribosomes, where mRNA is read in groups of three nucleotides called codons. 
+                        Each codon corresponds to a specific amino acid or a stop signal:
+                    </p>
+                    <div class="mt-4 p-4 bg-white/10 rounded-lg">
+                        <p class="mb-2">The process begins when the ribosome recognizes the start codon <strong>AUG</strong>, which codes for 
+                        Methionine (Met). The ribosome then moves along the mRNA, reading each codon and adding the corresponding 
+                        amino acid to the growing protein chain.</p>
+                        <p class="mt-2">Translation stops when the ribosome encounters a stop codon (<strong>UAA</strong>, <strong>UAG</strong>, or <strong>UGA</strong>), 
+                        signaling the end of protein synthesis.</p>
+                    </div>
+                    
+                    <h3 class="text-xl font-semibold mb-3 mt-6">The Genetic Code</h3>
+                    <p>
+                        The genetic code is nearly universal across all organisms, with 64 possible codons that specify 20 different 
+                        amino acids and 3 stop signals. This redundancy allows for some flexibility in the genetic code, as multiple 
+                        codons can code for the same amino acid.
+                    </p>
+                </div>
+            </div>
+            
+            <!-- How to Use Tools Content -->
+            <div id="toolsContent" class="info-content">
+                <div class="text-white/80 space-y-4">
+                    <h3 class="text-xl font-semibold mb-3">Effectively Using the DNA Binary Converter Tools</h3>
+                    
+                    <div class="mt-6 p-4 bg-white/10 rounded-lg">
+                        <h4 class="font-semibold mb-2">DNA to Binary Conversion</h4>
+                        <p class="mb-2">This tool converts DNA sequences into binary code using a 2-bit encoding system:</p>
+                        <ul class="list-disc list-inside space-y-1 ml-4">
+                            <li>Enter a DNA sequence using only A, T, G, and C characters</li>
+                            <li>Click "Convert DNA to Binary" to see the binary representation</li>
+                            <li>Choose different output formats (continuous, grouped, or spaced)</li>
+                            <li>Copy the result for use in other applications</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mt-6 p-4 bg-white/10 rounded-lg">
+                        <h4 class="font-semibold mb-2">DNA Transcription Tool</h4>
+                        <p class="mb-2">This tool simulates the biological process of transcription:</p>
+                        <ul class="list-disc list-inside space-y-1 ml-4">
+                            <li>Enter a DNA sequence in the input field</li>
+                            <li>Click "Transcribe DNA" to generate the complementary mRNA</li>
+                            <li>The tool follows proper base-pairing rules (A→U, T→A, C→G, G→C)</li>
+                            <li>Use the mRNA result for protein synthesis analysis</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mt-6 p-4 bg-white/10 rounded-lg">
+                        <h4 class="font-semibold mb-2">Protein Synthesis Tool</h4>
+                        <p class="mb-2">This tool simulates the translation process from mRNA to protein:</p>
+                        <ul class="list-disc list-inside space-y-1 ml-4">
+                            <li>Enter a DNA sequence (the tool will first transcribe it to mRNA)</li>
+                            <li>Click "Synthesize Protein" to identify amino acids</li>
+                            <li>The tool finds the first start codon (AUG) and translates from there</li>
+                            <li>Translation stops at the first stop codon (UAA, UAG, or UGA)</li>
+                            <li>View both the codons and the resulting amino acid sequence</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="mt-6 p-4 bg-white/10 rounded-lg">
+                        <h4 class="font-semibold mb-2">Tips for Effective Use</h4>
+                        <ul class="list-disc list-inside space-y-1 ml-4">
+                            <li>Use the "Sample" button to see example sequences</li>
+                            <li>Check the validation message to ensure your input is correct</li>
+                            <li>Use the statistics section to analyze base composition</li>
+                            <li>Access your conversion history to review previous work</li>
+                            <li>Combine tools for a complete analysis (DNA → mRNA → Protein)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Scroll indicator -->
+            <div class="scroll-indicator">
+                <i class="fas fa-chevron-down"></i>
+                <span>Scroll for more</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Developer Modal -->
+    <div id="developerModal" class="fixed inset-0 modal-backdrop hidden z-50 flex items-center justify-center p-4">
+        <div class="glass-morphism rounded-2xl p-8 max-w-6xl w-full max-h-[90vh] overflow-y-auto custom-scrollbar relative developer-card">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-white">About the Developers</h2>
+                <button onclick="closeDeveloper()" class="text-white/70 hover:text-white">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <!-- Developer Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <!-- Developer 1 - Veera Raghavan -->
+                <div class="text-center p-4 bg-white/10 rounded-lg hover:bg-white/20 transition-all duration-300 transform hover:scale-105">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-gradient-to-br from-green-500 via-teal-600 to-blue-500 flex items-center justify-center">
+                        <i class="fas fa-user text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">Veera Raghavan</h3>
+                    <p class="text-white/70 text-xs mb-2">RA2511026010333</p>
+                    <p class="text-white/60 text-xs">Computer Science Engineering</p>
+                    <p class="text-white/50 text-xs">1st Year</p>
+                </div>
+                
+                <!-- Developer 2 - Shivansh Bansal -->
+                <div class="text-center p-4 bg-white/10 rounded-lg hover:bg-white/20 transition-all duration-300 transform hover:scale-105">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-gradient-to-br from-blue-500 via-purple-600 to-pink-500 flex items-center justify-center">
+                        <i class="fas fa-user text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">Shivansh Bansal</h3>
+                    <p class="text-white/70 text-xs mb-2">RA2511026010332</p>
+                    <p class="text-white/60 text-xs">Computer Science Engineering</p>
+                    <p class="text-white/50 text-xs">1st Year</p>
+                </div>
+                
+                <!-- Developer 3 - Poobesh S -->
+                <div class="text-center p-4 bg-white/10 rounded-lg hover:bg-white/20 transition-all duration-300 transform hover:scale-105">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-gradient-to-br from-red-500 via-orange-600 to-yellow-500 flex items-center justify-center">
+                        <i class="fas fa-user text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">Poobesh S</h3>
+                    <p class="text-white/70 text-xs mb-2">RA2511026010334</p>
+                    <p class="text-white/60 text-xs">Computer Science Engineering</p>
+                    <p class="text-white/50 text-xs">1st Year</p>
+                </div>
+                
+                <!-- Developer 4 - Pullagura Jagan Yadav -->
+                <div class="text-center p-4 bg-white/10 rounded-lg hover:bg-white/20 transition-all duration-300 transform hover:scale-105">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-gradient-to-br from-purple-500 via-pink-600 to-red-500 flex items-center justify-center">
+                        <i class="fas fa-user text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">Pullagura Jagan Yadav</h3>
+                    <p class="text-white/70 text-xs mb-2">RA2511026010331</p>
+                    <p class="text-white/60 text-xs">Computer Science Engineering</p>
+                    <p class="text-white/50 text-xs">1st Year</p>
+                </div>
+                
+                <!-- Developer 5 - Mohamed Aakif S -->
+                <div class="text-center p-4 bg-white/10 rounded-lg hover:bg-white/20 transition-all duration-300 transform hover:scale-105">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-gradient-to-br from-indigo-500 via-blue-600 to-purple-500 flex items-center justify-center">
+                        <i class="fas fa-user text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">Mohamed Aakif S</h3>
+                    <p class="text-white/70 text-xs mb-2">RA2511026010335</p>
+                    <p class="text-white/60 text-xs">Computer Science Engineering</p>
+                    <p class="text-white/50 text-xs">1st Year</p>
+                </div>
+                
+                <!-- Developer 6 - Rhea Singh -->
+                <div class="text-center p-4 bg-white/10 rounded-lg hover:bg-white/20 transition-all duration-300 transform hover:scale-105">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-gradient-to-br from-yellow-500 via-green-600 to-teal-500 flex items-center justify-center">
+                        <i class="fas fa-user text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">Rhea Singh</h3>
+                    <p class="text-white/70 text-xs mb-2">RA2511026010336</p>
+                    <p class="text-white/60 text-xs">Computer Science Engineering</p>
+                    <p class="text-white/50 text-xs">1st Year</p>
+                </div>
+                
+                <!-- Developer 7 - Sachin B -->
+                <div class="text-center p-4 bg-white/10 rounded-lg hover:bg-white/20 transition-all duration-300 transform hover:scale-105">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-gradient-to-br from-pink-500 via-red-600 to-orange-500 flex items-center justify-center">
+                        <i class="fas fa-user text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">Sachin B</h3>
+                    <p class="text-white/70 text-xs mb-2">RA2511026010330</p>
+                    <p class="text-white/60 text-xs">Computer Science Engineering</p>
+                    <p class="text-white/50 text-xs">1st Year</p>
+                </div>
+                
+                <!-- Developer 8 - Binita Das -->
+                <div class="text-center p-4 bg-white/10 rounded-lg hover:bg-white/20 transition-all duration-300 transform hover:scale-105">
+                    <div class="w-20 h-20 mx-auto mb-3 rounded-full bg-gradient-to-br from-teal-500 via-cyan-600 to-blue-500 flex items-center justify-center">
+                        <i class="fas fa-user text-3xl text-white"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">Binita Das</h3>
+                    <p class="text-white/70 text-xs mb-2">RA2511026010337</p>
+                    <p class="text-white/60 text-xs">Computer Science Engineering</p>
+                    <p class="text-white/50 text-xs">1st Year</p>
+                </div>
+            </div>
+            
+            <!-- Project Information Section -->
+            <div class="space-y-4 text-white/80">
+                <div class="p-4 bg-white/10 rounded-lg">
+                    <h4 class="font-semibold mb-2 flex items-center">
+                        <i class="fas fa-project-diagram mr-2"></i>About This Project
+                    </h4>
+                    <p class="text-sm">
+                        This DNA to Binary Converter is a cutting-edge bioinformatics tool that bridges the gap 
+                        between biological data and digital representation. It features an interactive 3D DNA model 
+                        and real-time conversion capabilities.
+                    </p>
+                </div>
+                
+                <div class="p-4 bg-white/10 rounded-lg">
+                    <h4 class="font-semibold mb-2 flex items-center">
+                        <i class="fas fa-quote-left mr-2"></i>Inspiration
+                    </h4>
+                    <p class="quote text-sm">
+                        One of the happiest moments in life is when you find the courage to let go of what you can't change.
+                    </p>
+                </div>
+                
+                <!-- Contact Us Section -->
+                <div class="p-4 bg-white/10 rounded-lg contact-section">
+                    <h4 class="font-semibold mb-3 flex items-center">
+                        <i class="fas fa-envelope mr-2"></i>Contact Us
+                    </h4>
+                    <p class="text-sm mb-3">
+                        Have questions, feedback, or want to collaborate on this project? We'd love to hear from you!
+                    </p>
+                    <div class="flex items-center mb-3">
+                        <i class="fas fa-at mr-2 text-blue-300"></i>
+                        <a href="https://mail.google.com/mail/?view=cm&fs=1&to=veera@veeraraghavanofficial.com" target="_blank" class="contact-email">
+                            veera@veeraraghavanofficial.com
+                        </a>
+                    </div>
+                    <p class="funny-quote text-sm">
+                        Can meet in any haunted spot in this widespread campus... just bring your own ghost detector!
+                    </p>
+                </div>
+                
+                <div class="flex justify-center space-x-4 pt-4">
+                    <a href="https://veeraraghavanofficial.com" target="_blank" class="social-link text-white/70 hover:text-white">
+                        <i class="fas fa-globe text-2xl"></i>
+                    </a>
+                    <a href="https://mail.google.com/mail/?view=cm&fs=1&to=veera@veeraraghavanofficial.com" target="_blank" class="social-link text-white/70 hover:text-white">
+                        <i class="fas fa-envelope text-2xl"></i>
+                    </a>
+                    <a href="https://github.com/veeraraghavanofficial" target="_blank" class="social-link text-white/70 hover:text-white">
+                        <i class="fab fa-github text-2xl"></i>
+                    </a>
+                    <a href="https://linkedin.com/in/veeraraghavanofficial" target="_blank" class="social-link text-white/70 hover:text-white">
+                        <i class="fab fa-linkedin text-2xl"></i>
+                    </a>
+                </div>
+            </div>
+            
+            <div class="mt-6 text-center">
+                <p class="text-white/50 text-xs">
+                    © 2025 Development Team | Powered by Veera Raghavan Official
+                </p>
+            </div>
+            
+            <!-- Scroll indicator -->
+            <div class="scroll-indicator">
+                <i class="fas fa-chevron-down"></i>
+                <span>Scroll for more</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let scene, camera, renderer, dnaHelix;
+        let conversionHistory = [];
+        let isRotating = true;
+        let zoomLevel = 30;
+        let currentMode = 'dnaToBinary';
+        let currentDNASequence = '';
+        let tutorialStep = 0;
+        let tutorialActive = false;
+
+        // Genetic code for protein translation (using three-letter abbreviations)
+        const geneticCode = {
+            'UUU': 'Phe', 'UUC': 'Phe', 'UUA': 'Leu', 'UUG': 'Leu',
+            'UCU': 'Ser', 'UCC': 'Ser', 'UCA': 'Ser', 'UCG': 'Ser',
+            'UAU': 'Tyr', 'UAC': 'Tyr', 'UAA': 'Stop', 'UAG': 'Stop',
+            'UGU': 'Cys', 'UGC': 'Cys', 'UGA': 'Stop', 'UGG': 'Trp',
+            'CUU': 'Leu', 'CUC': 'Leu', 'CUA': 'Leu', 'CUG': 'Leu',
+            'CCU': 'Pro', 'CCC': 'Pro', 'CCA': 'Pro', 'CCG': 'Pro',
+            'CAU': 'His', 'CAC': 'His', 'CAA': 'Gln', 'CAG': 'Gln',
+            'CGU': 'Arg', 'CGC': 'Arg', 'CGA': 'Arg', 'CGG': 'Arg',
+            'AUU': 'Ile', 'AUC': 'Ile', 'AUA': 'Ile', 'AUG': 'Met',
+            'ACU': 'Thr', 'ACC': 'Thr', 'ACA': 'Thr', 'ACG': 'Thr',
+            'AAU': 'Asn', 'AAC': 'Asn', 'AAA': 'Lys', 'AAG': 'Lys',
+            'AGU': 'Ser', 'AGC': 'Ser', 'AGA': 'Arg', 'AGG': 'Arg',
+            'GUU': 'Val', 'GUC': 'Val', 'GUA': 'Val', 'GUG': 'Val',
+            'GCU': 'Ala', 'GCC': 'Ala', 'GCA': 'Ala', 'GCG': 'Ala',
+            'GAU': 'Asp', 'GAC': 'Asp', 'GAA': 'Glu', 'GAG': 'Glu',
+            'GGU': 'Gly', 'GGC': 'Gly', 'GGA': 'Gly', 'GGG': 'Gly'
+        };
+
+        // Tutorial steps configuration
+        const tutorialSteps = [
+            {
+                element: 'infoButton',
+                title: 'How to Use',
+                message: 'Click here to learn how to use this DNA to Binary Converter. You\'ll find detailed instructions and information about DNA conversion.',
+                position: 'bottom'
+            },
+            {
+                element: 'developerButton',
+                title: 'Meet the Developers',
+                message: 'Find out about the brilliant minds behind this project. Click here to see the development team and their information.',
+                position: 'bottom'
+            },
+            {
+                element: 'mainInput',
+                title: 'Enter DNA Sequence',
+                message: 'Start by entering a DNA sequence here. Use only A, T, G, and C characters. Try clicking the Sample button to see an example!',
+                position: 'top'
+            }
+        ];
+
+        // Initialize 3D DNA model
+        function initDNA3D() {
+            const container = document.getElementById('dnaCanvas');
+            const width = container.clientWidth;
+            const height = 300;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            container.appendChild(renderer.domElement);
+
+            // Create DNA helix
+            createDNAHelix();
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(1, 1, 1);
+            scene.add(directionalLight);
+
+            camera.position.z = zoomLevel;
+
+            animate();
+        }
+
+        function createDNAHelix() {
+            // Remove existing helix if it exists
+            if (dnaHelix) {
+                scene.remove(dnaHelix);
+            }
+
+            dnaHelix = new THREE.Group();
+
+            const radius = 5;
+            const height = 20;
+            const turns = 3;
+            const pointsPerTurn = 20;
+
+            // Use the current DNA sequence or a default one
+            const sequence = currentDNASequence || 'ATCGATCGATCGATCG';
+            const sequenceLength = sequence.length;
+
+            // Create two helix strands
+            for (let strand = 0; strand < 2; strand++) {
+                const geometry = new THREE.BufferGeometry();
+                const positions = [];
+                const colors = [];
+
+                for (let i = 0; i <= turns * pointsPerTurn; i++) {
+                    const t = i / pointsPerTurn;
+                    const angle = t * Math.PI * 2 + (strand * Math.PI);
+                    const y = (t / turns - 0.5) * height;
+
+                    positions.push(
+                        Math.cos(angle) * radius,
+                        y,
+                        Math.sin(angle) * radius
+                    );
+
+                    // Color based on DNA sequence
+                    const baseIndex = Math.floor((i / (turns * pointsPerTurn)) * sequenceLength) % sequenceLength;
+                    const base = sequence[baseIndex];
+                    const color = getBaseColor(base);
+                    colors.push(color.r, color.g, color.b);
+                }
+
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+                const material = new THREE.LineBasicMaterial({ 
+                    vertexColors: true,
+                    linewidth: 8  // Increased thickness
+                });
+                const line = new THREE.Line(geometry, material);
+                dnaHelix.add(line);
+            }
+
+            // Add base pairs
+            for (let i = 0; i < turns * pointsPerTurn; i += 2) {
+                const t = i / pointsPerTurn;
+                const angle = t * Math.PI * 2;
+                const y = (t / turns - 0.5) * height;
+
+                const x1 = Math.cos(angle) * radius;
+                const z1 = Math.sin(angle) * radius;
+                const x2 = Math.cos(angle + Math.PI) * radius;
+                const z2 = Math.sin(angle + Math.PI) * radius;
+
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+                    x1, y, z1,
+                    x2, y, z2
+                ], 3));
+
+                // Color based on DNA sequence
+                const baseIndex = Math.floor((i / (turns * pointsPerTurn)) * sequenceLength) % sequenceLength;
+                const base = sequence[baseIndex];
+                const color = getBaseColor(base);
+
+                const material = new THREE.LineBasicMaterial({ 
+                    color: color,
+                    opacity: 0.5,
+                    transparent: true,
+                    linewidth: 4  // Increased thickness
+                });
+                const basePair = new THREE.Line(geometry, material);
+                dnaHelix.add(basePair);
+            }
+
+            scene.add(dnaHelix);
+        }
+
+        function getBaseColor(base) {
+            const color = new THREE.Color();
+            switch(base) {
+                case 'A':
+                    color.setHex(0x4a6fa8); // Darker blue
+                    break;
+                case 'T':
+                    color.setHex(0xf093fb); // Pink
+                    break;
+                case 'G':
+                    color.setHex(0x3b82f6); // Blue
+                    break;
+                case 'C':
+                    color.setHex(0x10b981); // Green
+                    break;
+                default:
+                    color.setHex(0xffffff); // White
+            }
+            return color;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (isRotating && dnaHelix) {
+                dnaHelix.rotation.y += 0.005;
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        function toggleRotation() {
+            isRotating = !isRotating;
+        }
+
+        function zoomDNA() {
+            zoomLevel = zoomLevel === 30 ? 20 : 30;
+            camera.position.z = zoomLevel;
+        }
+
+        // Update DNA visualization based on input
+        function updateDNAVisualization() {
+            const input = document.getElementById('mainInput').value.toUpperCase().replace(/[^ATGC]/g, '');
+            if (input && input !== currentDNASequence) {
+                currentDNASequence = input;
+                createDNAHelix();
+            }
+        }
+
+        // Perform DNA transcription
+        function performTranscription() {
+            const input = document.getElementById('mainInput').value.toUpperCase().replace(/[^ATGC]/g, '');
+            
+            if (!input) {
+                showNotification('Please enter a valid DNA sequence first', 'error');
+                return;
+            }
+            
+            // Transcription: DNA to mRNA (following base-pair rules)
+            let mRNA = '';
+            for (let base of input) {
+                switch(base) {
+                    case 'A':
+                        mRNA += 'U'; // DNA A → mRNA U
+                        break;
+                    case 'T':
+                        mRNA += 'A'; // DNA T → mRNA A
+                        break;
+                    case 'C':
+                        mRNA += 'G'; // DNA C → mRNA G
+                        break;
+                    case 'G':
+                        mRNA += 'C'; // DNA G → mRNA C
+                        break;
+                }
+            }
+            
+            document.getElementById('transcriptionResult').innerHTML = `<span class="orbitron">${mRNA}</span>`;
+            showNotification('DNA transcription completed!', 'success');
+        }
+
+        // Perform protein translation
+        function performTranslation() {
+            const input = document.getElementById('mainInput').value.toUpperCase().replace(/[^ATGC]/g, '');
+            
+            if (!input) {
+                showNotification('Please enter a valid DNA sequence first', 'error');
+                return;
+            }
+            
+            // First transcribe DNA to mRNA
+            let mRNA = '';
+            for (let base of input) {
+                switch(base) {
+                    case 'A':
+                        mRNA += 'U'; // DNA A → mRNA U
+                        break;
+                    case 'T':
+                        mRNA += 'A'; // DNA T → mRNA A
+                        break;
+                    case 'C':
+                        mRNA += 'G'; // DNA C → mRNA G
+                        break;
+                    case 'G':
+                        mRNA += 'C'; // DNA G → mRNA C
+                        break;
+                }
+            }
+            
+            // Find the first start codon (AUG)
+            const startIndex = mRNA.indexOf('AUG');
+            if (startIndex === -1) {
+                document.getElementById('proteinResult').innerHTML = '<span class="text-white/70">No start codon found</span>';
+                showNotification('No start codon (AUG) found in the mRNA sequence', 'error');
+                return;
+            }
+            
+            // Process codons from start codon
+            let protein = '';
+            let codons = [];
+            
+            for (let i = startIndex; i < mRNA.length - 2; i += 3) {
+                const codon = mRNA.substr(i, 3);
+                codons.push(codon);
+                
+                if (geneticCode[codon]) {
+                    const aminoAcid = geneticCode[codon];
+                    if (aminoAcid === 'Stop') {
+                        // Stop codon found, end translation
+                        break;
+                    }
+                    protein += aminoAcid + ' ';
+                }
+            }
+            
+            // Format protein with amino acid spans
+            let formattedProtein = '';
+            const aminoAcids = protein.trim().split(' ');
+            for (let i = 0; i < aminoAcids.length; i++) {
+                let className = 'amino-acid';
+                if (aminoAcids[i] === 'Met') className += ' start';
+                else if (aminoAcids[i] === 'Stop') className += ' stop';
+                
+                formattedProtein += `<span class="${className}">${aminoAcids[i]}</span>`;
+            }
+            
+            // Also show the codons with highlighting
+            let formattedCodons = '';
+            for (let i = 0; i < codons.length; i++) {
+                const codon = codons[i];
+                let className = 'codon';
+                if (codon === 'AUG') className += ' start-codon';
+                else if (geneticCode[codon] === 'Stop') className += ' stop-codon';
+                
+                formattedCodons += `<span class="${className}">${codon}</span>`;
+            }
+            
+            document.getElementById('proteinResult').innerHTML = `
+                <div class="w-full">
+                    <div class="text-white/70 text-sm mb-2">Codons:</div>
+                    <div class="mb-3">${formattedCodons}</div>
+                    <div class="text-white/70 text-sm mb-2">Amino Acids:</div>
+                    <div>${formattedProtein || '<span class="text-white/70">No amino acids</span>'}</div>
+                </div>
+            `;
+            showNotification('Protein synthesis completed!', 'success');
+        }
+
+        // Tutorial functions
+        function startTutorial() {
+            const dontShowAgain = document.getElementById('dontShowAgain').checked;
+            if (dontShowAgain) {
+                localStorage.setItem('skipTutorial', 'true');
+            }
+            
+            document.getElementById('welcomeModal').classList.add('hidden');
+            tutorialStep = 0;
+            tutorialActive = true;
+            showTutorialStep();
+        }
+
+        function showTutorialStep() {
+            if (!tutorialActive || tutorialStep >= tutorialSteps.length) {
+                endTutorial();
+                return;
+            }
+
+            const step = tutorialSteps[tutorialStep];
+            const element = document.getElementById(step.element);
+            
+            if (!element) {
+                nextTutorialStep();
+                return;
+            }
+
+            // Remove previous highlights
+            document.querySelectorAll('.tutorial-highlight').forEach(el => {
+                el.classList.remove('tutorial-highlight');
+            });
+            document.querySelectorAll('.tutorial-tooltip').forEach(el => {
+                el.remove();
+            });
+
+            // Add highlight to current element
+            element.classList.add('tutorial-highlight');
+
+            // Create tooltip
+            const tooltip = document.createElement('div');
+            tooltip.className = 'tutorial-tooltip';
+            tooltip.innerHTML = `
+                <h3>${step.title}</h3>
+                <p>${step.message}</p>
+                <div class="button-group">
+                    <button class="btn-skip" onclick="endTutorial()">Skip</button>
+                    <button class="btn-next" onclick="nextTutorialStep()">
+                        ${tutorialStep === tutorialSteps.length - 1 ? 'OK' : 'Next'}
+                    </button>
+                </div>
+            `;
+
+            // Position tooltip
+            const rect = element.getBoundingClientRect();
+            const overlay = document.getElementById('tutorialOverlay');
+            
+            if (step.position === 'bottom') {
+                tooltip.style.top = (rect.bottom + 10) + 'px';
+                tooltip.style.left = (rect.left + rect.width / 2 - 150) + 'px';
+            } else if (step.position === 'top') {
+                tooltip.style.bottom = (window.innerHeight - rect.top + 10) + 'px';
+                tooltip.style.left = (rect.left + rect.width / 2 - 150) + 'px';
+            }
+
+            // Show overlay and tooltip
+            overlay.classList.add('active');
+            document.body.appendChild(tooltip);
+
+            // Scroll element into view if needed
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function nextTutorialStep() {
+            tutorialStep++;
+            showTutorialStep();
+        }
+
+        function endTutorial() {
+            tutorialActive = false;
+            document.getElementById('tutorialOverlay').classList.remove('active');
+            document.querySelectorAll('.tutorial-highlight').forEach(el => {
+                el.classList.remove('tutorial-highlight');
+            });
+            document.querySelectorAll('.tutorial-tooltip').forEach(el => {
+                el.remove();
+            });
+        }
+
+        // Mode switching
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            // Update tab styles
+            document.getElementById('dnaToBinaryTab').classList.toggle('active', mode === 'dnaToBinary');
+            document.getElementById('binaryToDnaTab').classList.toggle('active', mode === 'binaryToDna');
+            
+            // Update UI elements based on mode
+            if (mode === 'dnaToBinary') {
+                document.getElementById('inputTitle').innerHTML = '<i class="fas fa-keyboard mr-2"></i> DNA Sequence Input';
+                document.getElementById('mainInput').placeholder = 'Enter DNA sequence (A, T, G, C)...';
+                document.getElementById('inputArea').className = 'input-area dna-mode';
+                document.getElementById('outputTitle').innerHTML = '<i class="fas fa-code mr-2"></i> Binary Output';
+                document.getElementById('convertBtn').innerHTML = '<i class="fas fa-arrow-down mr-2"></i>Convert DNA to Binary';
+                document.getElementById('legendTitle').textContent = 'Base Pair Mapping';
+                document.getElementById('sampleBtn').style.display = 'inline-block';
+                updateLegend('dna');
+            } else {
+                document.getElementById('inputTitle').innerHTML = '<i class="fas fa-binary mr-2"></i> Binary Input';
+                document.getElementById('mainInput').placeholder = 'Enter binary code (0s and 1s)...';
+                document.getElementById('inputArea').className = 'input-area binary-mode';
+                document.getElementById('outputTitle').innerHTML = '<i class="fas fa-dna mr-2"></i> DNA Output';
+                document.getElementById('convertBtn').innerHTML = '<i class="fas fa-arrow-up mr-2"></i>Convert Binary to DNA';
+                document.getElementById('legendTitle').textContent = 'Binary to DNA Mapping';
+                document.getElementById('sampleBtn').style.display = 'none';
+                updateLegend('binary');
+            }
+            
+            clearInput();
+        }
+
+        function updateLegend(mode) {
+            const legendContent = document.getElementById('legendContent');
+            
+            if (mode === 'dna') {
+                legendContent.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <span class="dna-base base-A">A</span>
+                        <span class="text-white">→</span>
+                        <span class="orbitron text-white">00</span>
+                        <span class="text-white/70 text-sm">(Adenine)</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="dna-base base-T">T</span>
+                        <span class="text-white">→</span>
+                        <span class="orbitron text-white">01</span>
+                        <span class="text-white/70 text-sm">(Thymine)</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="dna-base base-G">G</span>
+                        <span class="text-white">→</span>
+                        <span class="orbitron text-white">10</span>
+                        <span class="text-white/70 text-sm">(Guanine)</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="dna-base base-C">C</span>
+                        <span class="text-white">→</span>
+                        <span class="orbitron text-white">11</span>
+                        <span class="text-white/70 text-sm">(Cytosine)</span>
+                    </div>
+                `;
+            } else {
+                legendContent.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <span class="orbitron text-white">00</span>
+                        <span class="text-white">→</span>
+                        <span class="dna-base base-A">A</span>
+                        <span class="text-white/70 text-sm">(Adenine)</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="orbitron text-white">01</span>
+                        <span class="text-white">→</span>
+                        <span class="dna-base base-T">T</span>
+                        <span class="text-white/70 text-sm">(Thymine)</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="orbitron text-white">10</span>
+                        <span class="text-white">→</span>
+                        <span class="dna-base base-G">G</span>
+                        <span class="text-white/70 text-sm">(Guanine)</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="orbitron text-white">11</span>
+                        <span class="text-white">→</span>
+                        <span class="dna-base base-C">C</span>
+                        <span class="text-white/70 text-sm">(Cytosine)</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Conversion functions
+        function performConversion() {
+            if (currentMode === 'dnaToBinary') {
+                convertToBinary();
+            } else {
+                convertToDNA();
+            }
+        }
+
+        function convertToBinary() {
+            const input = document.getElementById('mainInput').value.toUpperCase().replace(/[^ATGC]/g, '');
+            
+            if (!input) {
+                showNotification('Please enter a valid DNA sequence', 'error');
+                return;
+            }
+
+            const mapping = { 'A': '00', 'T': '01', 'G': '10', 'C': '11' };
+            let binary = '';
+            
+            for (let base of input) {
+                binary += mapping[base];
+            }
+
+            const format = document.getElementById('outputFormat').value;
+            let formattedBinary = formatBinary(binary, format);
+            
+            displayOutput(formattedBinary);
+            updateStatistics(input, binary);
+            addToHistory(input, formattedBinary, 'DNA→Binary');
+            showNotification('Conversion successful!', 'success');
+        }
+
+        function convertToDNA() {
+            const input = document.getElementById('mainInput').value.replace(/[^01]/g, '');
+            
+            if (!input) {
+                showNotification('Please enter binary code', 'error');
+                return;
+            }
+            
+            if (input.length % 2 !== 0) {
+                showNotification('Binary code must have even length', 'error');
+                return;
+            }
+
+            const mapping = { '00': 'A', '01': 'T', '10': 'G', '11': 'C' };
+            let dna = '';
+            
+            for (let i = 0; i < input.length; i += 2) {
+                const pair = input.substr(i, 2);
+                if (mapping[pair]) {
+                    dna += mapping[pair];
+                } else {
+                    showNotification('Invalid binary pair detected', 'error');
+                    return;
+                }
+            }
+
+            displayOutput(dna);
+            updateStatistics(dna, input);
+            addToHistory(input, dna, 'Binary→DNA');
+            showNotification('Conversion successful!', 'success');
+        }
+
+        function formatBinary(binary, format) {
+            switch(format) {
+                case 'grouped':
+                    return binary.match(/.{1,8}/g).join(' ');
+                case 'spaced':
+                    return binary.match(/.{1,2}/g).join(' ');
+                default:
+                    return binary;
+            }
+        }
+
+        function displayOutput(output) {
+            const container = document.getElementById('outputContainer');
+            const format = document.getElementById('outputFormat').value;
+            
+            if (currentMode === 'dnaToBinary' && format === 'spaced') {
+                const pairs = output.split(' ');
+                container.innerHTML = pairs.map(pair => 
+                    `<span class="binary-digit">${pair}</span>`
+                ).join('');
+            } else {
+                // For continuous and grouped formats, ensure proper wrapping
+                container.innerHTML = `<div style="word-wrap: break-word; word-break: break-all; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;"><span class="orbitron text-white text-lg">${output}</span></div>`;
+            }
+            
+            const length = output.replace(/\s/g, '').length;
+            const unit = currentMode === 'dnaToBinary' ? 'bits' : 'bases';
+            document.getElementById('binaryLength').textContent = `${length} ${unit}`;
+        }
+
+        function updateStatistics(dna, binary) {
+            const counts = { A: 0, T: 0, G: 0, C: 0 };
+            
+            for (let base of dna) {
+                counts[base]++;
+            }
+            
+            document.getElementById('totalBases').textContent = dna.length;
+            document.getElementById('countA').textContent = counts.A;
+            document.getElementById('countT').textContent = counts.T;
+            document.getElementById('countG').textContent = counts.G;
+            document.getElementById('countC').textContent = counts.C;
+            
+            const gcContent = dna.length > 0 ? ((counts.G + counts.C) / dna.length * 100).toFixed(1) : 0;
+            document.getElementById('gcContent').textContent = `${gcContent}%`;
+        }
+
+        function validateInput() {
+            const input = document.getElementById('mainInput').value;
+            const message = document.getElementById('validationMessage');
+            
+            if (input.length === 0) {
+                message.textContent = '';
+                return;
+            }
+            
+            if (currentMode === 'dnaToBinary') {
+                const valid = /^[ATGC]*$/i.test(input);
+                if (valid) {
+                    message.textContent = `✓ Valid sequence (${input.length} bases)`;
+                    message.className = 'text-sm text-green-300';
+                } else {
+                    message.textContent = '✗ Invalid characters detected';
+                    message.className = 'text-sm text-red-300';
+                }
+            } else {
+                const valid = /^[01]*$/.test(input);
+                if (valid) {
+                    if (input.length % 2 === 0) {
+                        message.textContent = `✓ Valid binary (${input.length} bits)`;
+                        message.className = 'text-sm text-green-300';
+                    } else {
+                        message.textContent = `⚠ Odd length - will pad with 0`;
+                        message.className = 'text-sm text-yellow-300';
+                    }
+                } else {
+                    message.textContent = '✗ Only 0s and 1s allowed';
+                    message.className = 'text-sm text-red-300';
+                }
+            }
+        }
+
+        function loadSample() {
+            if (currentMode === 'dnaToBinary') {
+                // Updated sample sequences with start codons
+                const samples = [
+                    'ATGCGATCGATCGATCG',  // Contains AUG start codon
+                    'ATGCCGTAATGCATGCTA',  // Contains AUG start codon
+                    'ATGAAATGCTGGATC',    // Contains AUG start codon
+                    'ATGATGGATCCGAATTC'   // Contains AUG start codon
+                ];
+                const randomSample = samples[Math.floor(Math.random() * samples.length)];
+                document.getElementById('mainInput').value = randomSample;
+                validateInput();
+                updateDNAVisualization();
+                showNotification('Sample DNA sequence loaded', 'info');
+            }
+        }
+
+        function clearInput() {
+            document.getElementById('mainInput').value = '';
+            document.getElementById('outputContainer').innerHTML = '<p class="text-white/50 text-center">Binary output will appear here...</p>';
+            document.getElementById('validationMessage').textContent = '';
+            updateStatistics('', '');
+            currentDNASequence = '';
+            createDNAHelix();
+            
+            // Clear transcription and protein results
+            document.getElementById('transcriptionResult').innerHTML = 'mRNA sequence will appear here...';
+            document.getElementById('proteinResult').innerHTML = 'Protein sequence will appear here...';
+        }
+
+        function copyToClipboard() {
+            const output = document.getElementById('outputContainer').textContent;
+            if (output && output !== 'Binary output will appear here...') {
+                navigator.clipboard.writeText(output).then(() => {
+                    showNotification('Copied to clipboard!', 'success');
+                }).catch(() => {
+                    showNotification('Failed to copy', 'error');
+                });
+            } else {
+                showNotification('Nothing to copy', 'error');
+            }
+        }
+
+        function addToHistory(input, output, type) {
+            const historyItem = {
+                input: input,
+                output: output,
+                type: type,
+                timestamp: new Date().toLocaleTimeString()
+            };
+            
+            conversionHistory.unshift(historyItem);
+            if (conversionHistory.length > 10) {
+                conversionHistory.pop();
+            }
+            
+            updateHistoryDisplay();
+        }
+
+        function updateHistoryDisplay() {
+            const container = document.getElementById('historyContainer');
+            
+            if (conversionHistory.length === 0) {
+                container.innerHTML = '<p class="text-white/50 text-center">No conversions yet...</p>';
+                return;
+            }
+            
+            container.innerHTML = conversionHistory.map((item, index) => `
+                <div class="history-item p-3 rounded-lg bg-white/5 cursor-pointer" onclick="loadFromHistory(${index})">
+                    <div class="flex justify-between items-center">
+                        <span class="text-white/70 text-sm">${item.type}</span>
+                        <span class="text-white/50 text-xs">${item.timestamp}</span>
+                    </div>
+                    <div class="text-white text-sm mt-1 truncate">${item.input}</div>
+                    <div class="text-white/50 text-xs mt-1 truncate">${item.output}</div>
+                </div>
+            `).join('');
+        }
+
+        function loadFromHistory(index) {
+            const item = conversionHistory[index];
+            document.getElementById('mainInput').value = item.input;
+            displayOutput(item.output);
+            updateStatistics(item.input, item.output.replace(/\s/g, ''));
+            showNotification('Loaded from history', 'info');
+        }
+
+        function clearHistory() {
+            conversionHistory = [];
+            updateHistoryDisplay();
+            showNotification('History cleared', 'info');
+        }
+
+        // Info tab switching
+        function switchInfoTab(tabName) {
+            // Update tab styles
+            document.querySelectorAll('.info-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector(`[onclick="switchInfoTab('${tabName}')"]`).classList.add('active');
+            
+            // Show/hide content
+            document.querySelectorAll('.info-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabName + 'Content').classList.add('active');
+        }
+
+        function showInfo() {
+            document.getElementById('infoModal').classList.remove('hidden');
+            // Reset scroll indicator visibility
+            const scrollIndicator = document.querySelector('#infoModal .scroll-indicator');
+            if (scrollIndicator) {
+                scrollIndicator.style.opacity = '1';
+                scrollIndicator.style.display = 'flex';
+            }
+        }
+
+        function closeInfo() {
+            document.getElementById('infoModal').classList.add('hidden');
+        }
+
+        function showDeveloper() {
+            document.getElementById('developerModal').classList.remove('hidden');
+            // Reset scroll indicator visibility
+            const scrollIndicator = document.querySelector('#developerModal .scroll-indicator');
+            if (scrollIndicator) {
+                scrollIndicator.style.opacity = '1';
+                scrollIndicator.style.display = 'flex';
+            }
+        }
+
+        function closeDeveloper() {
+            document.getElementById('developerModal').classList.add('hidden');
+        }
+
+        function toggleTheme() {
+            document.body.classList.toggle('dark-theme');
+            showNotification('Theme toggle feature coming soon!', 'info');
+        }
+
+        function showNotification(message, type) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type}`;
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            initDNA3D();
+            updateHistoryDisplay();
+            
+            // Check if tutorial should be shown
+            const skipTutorial = localStorage.getItem('skipTutorial');
+            if (!skipTutorial) {
+                document.getElementById('welcomeModal').classList.remove('hidden');
+            }
+            
+            // Set up scroll indicators
+            const modals = document.querySelectorAll('.modal-backdrop');
+            
+            modals.forEach(modal => {
+                const scrollIndicator = modal.querySelector('.scroll-indicator');
+                const scrollableContent = modal.querySelector('.custom-scrollbar');
+                
+                if (scrollIndicator && scrollableContent) {
+                    scrollableContent.addEventListener('scroll', function() {
+                        if (this.scrollTop > 50) {
+                            scrollIndicator.style.opacity = '0';
+                            setTimeout(() => {
+                                scrollIndicator.style.display = 'none';
+                            }, 300);
+                        }
+                    });
+                }
+            });
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            if (camera && renderer) {
+                const container = document.getElementById('dnaCanvas');
+                const width = container.clientWidth;
+                const height = 300;
+                
+                camera.aspect = width / height;
+                camera.updateProjectionMatrix();
+                renderer.setSize(width, height);
+            }
+        });
+    </script>
+</body>
+</html>
